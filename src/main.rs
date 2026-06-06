@@ -1,13 +1,7 @@
-use phase2_tcp::*;
-use tokio::net::TcpListener;
+use phase2_tcp::server;
 
 #[tokio::main]
-async fn main() {
-    let config = config::Config::from_env().expect("Failed to load config");
-
-    let listener = TcpListener::bind(config.addr()).await.unwrap();
-
-    let server = server::run_server(config);
-
-    axum::serve(listener, server).await.unwrap();
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    server::run_server().await?;
+    Ok(())
 }
