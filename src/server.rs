@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::net::SocketAddr;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 pub async fn run_server() -> Result<(), Box<dyn Error>> {
@@ -19,9 +20,28 @@ pub async fn run_server() -> Result<(), Box<dyn Error>> {
 }
 
 async fn handle_connection(
-    _stream: TcpStream,
+    mut stream: TcpStream,
     addr: SocketAddr,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
-    println!("[server] handling {addr}");
+    loop {
+        let mut buffer = [0_u8; 4];
+
+        match stream.read_exact(&mut buffer).await {
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(error) => return Err(error.into()),
+        }
+
+        let message_length = u32::from_be_bytes(buffer) as usize;
+        let mut message_buffer = vec![0_u8; message_length];
+
+        stream.read_exact(&mut message_buffer).await?;
+
+        let message = std::str::from_utf8(&message_buffer)?;
+        println!("[server] {addr} sent: {message}");
+        stream.write_all(&buffer).await?;
+        stream.write_all(&message_buffer).await?;
+    }
+
     Ok(())
 }
